@@ -316,6 +316,63 @@ input[type="range"] { width: 100%; accent-color: var(--stamp); margin-bottom: 0.
 .proj-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); font-family: var(--f-mono); margin: 0 0 0.5rem; }
 
 svg.lucide { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===== aba escala ===== */
+.blocks-editor { display: flex; flex-direction: column; gap: 0.4rem; }
+.block-row { display: flex; align-items: center; gap: 0.5rem; }
+.block-type {
+  padding: 5px 10px;
+  border-radius: 2px;
+  font-size: 0.75rem;
+  font-family: var(--f-mono);
+  cursor: pointer;
+  border: 1px solid var(--card-edge);
+  background: var(--green);
+  color: var(--redact);
+  min-width: 5.2rem;
+  font-weight: 600;
+}
+.block-type.work { background: var(--stamp); color: #EFE6D0; }
+.block-days { width: 3.5rem; text-align: center; }
+
+.unit-toggle {
+  padding: 6px 10px;
+  border-radius: 2px;
+  font-size: 0.78rem;
+  font-family: var(--f-mono);
+  cursor: pointer;
+  border: 1px solid var(--card-edge);
+  background: var(--row-alt);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.seg-preview { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.seg-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 5px;
+  border-radius: 3px;
+  border: 1px solid var(--card-edge);
+  min-width: 3rem;
+  background: var(--row-alt);
+}
+.seg-day.work { border-color: var(--stamp); }
+.seg-day.off { border-color: var(--green); }
+.seg-date { font-size: 0.62rem; font-family: var(--f-mono); color: var(--ink-soft); }
+.seg-badge {
+  font-size: 0.6rem;
+  font-family: var(--f-mono);
+  font-weight: 700;
+  width: 1rem; height: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+}
+.seg-day.work .seg-badge { background: var(--stamp); color: #EFE6D0; }
+.seg-day.off .seg-badge { background: var(--green); color: var(--redact); }
+.seg-pages { font-size: 0.68rem; font-family: var(--f-mono); color: var(--ink); }
   </style>
 </head>
 <body>
@@ -385,16 +442,84 @@ const state = {
   entryValue: "",
   targetDate: "",
   deleteArmed: false,
+  simTab: "simple", // "simple" ou "schedule"
   simMode: "minutes",
   simValue: 30,
+  schedule: null, // carregado no init
 };
+
+const SCHEDULE_KEY = "dossier-schedule";
+
+function defaultSchedule() {
+  return {
+    startDate: addDaysToToday(1), // começa amanhã
+    blocks: [
+      { type: "work", days: 3 },
+      { type: "off", days: 2 },
+      { type: "work", days: 2 },
+      { type: "off", days: 3 },
+    ],
+    workValue: 3, workUnit: "pages",
+    offValue: 10, offUnit: "pages",
+  };
+}
 
 const app = document.getElementById("app");
 
 /* ===== inicialização ===== */
 function init() {
   state.caseIndex = loadJSON(INDEX_KEY, []) || [];
+  state.schedule = loadJSON(SCHEDULE_KEY, null) || defaultSchedule();
   render();
+}
+
+function saveSchedule() {
+  saveJSON(SCHEDULE_KEY, state.schedule);
+}
+
+/* Caminha dia a dia pela escala e calcula quando termina */
+function computeSchedule(config, pagesRemaining, sched) {
+  const ppm = config.paceMinutes > 0 ? config.paceReadPages / config.paceMinutes : 0;
+  const workPages = sched.workUnit === "minutes" ? sched.workValue * ppm : sched.workValue;
+  const offPages = sched.offUnit === "minutes" ? sched.offValue * ppm : sched.offValue;
+
+  const cycle = [];
+  sched.blocks.forEach((b) => { for (let i = 0; i < Math.max(0, b.days); i++) cycle.push(b.type); });
+
+  if (cycle.length === 0) return { error: "empty" };
+  if (pagesRemaining <= 0) return { done: true };
+
+  const start = new Date(sched.startDate + "T00:00:00");
+  const maxDays = 3650;
+  const preview = [];
+  let remaining = pagesRemaining;
+  let elapsed = 0;
+  let finishDate = null;
+  let cycleSum = 0;
+  cycle.forEach((t) => { cycleSum += t === "work" ? workPages : offPages; });
+
+  for (let day = 0; day < maxDays; day++) {
+    const type = cycle[day % cycle.length];
+    const pages = type === "work" ? workPages : offPages;
+    const d = new Date(start); d.setDate(start.getDate() + day);
+    const dateStr = d.toISOString().slice(0, 10);
+    if (preview.length < 14) preview.push({ date: dateStr, type, pages: Math.round(pages) });
+    remaining -= pages;
+    elapsed = day + 1;
+    if (remaining <= 0) { finishDate = dateStr; break; }
+  }
+
+  const finished = finishDate !== null;
+  return {
+    finished,
+    days: finished ? elapsed : null,
+    finishDate,
+    preview,
+    workPages: Math.round(workPages * 10) / 10,
+    offPages: Math.round(offPages * 10) / 10,
+    cycleLen: cycle.length,
+    cycleSum: Math.round(cycleSum * 10) / 10,
+  };
 }
 
 /* ===== ações ===== */
@@ -719,8 +844,7 @@ function renderProjection() {
     }
   }
 
-  return `
-    ${realBlock}
+  const simpleTabHtml = `
     <p class="proj-label">simulador: se eu ler ___ por dia</p>
     <div class="toggle-row">
       <button class="toggle ${m === "minutes" ? "active" : ""}" data-sim-mode="minutes">por minutos</button>
@@ -734,10 +858,89 @@ function renderProjection() {
     <div class="chips">
       ${presets.map((p) => `<button class="chip ${v === p ? "active" : ""}" data-preset="${p}">${p}</button>`).join("")}
     </div>
-    <div class="sim-result">${simResult}</div>
-    <p class="proj-label">quero terminar até uma data</p>
+    <div class="sim-result">${simResult}</div>`;
+
+  const tabHtml = state.simTab === "schedule" ? renderScheduleTab(config, pagesRemaining, ppm, isDone) : simpleTabHtml;
+
+  return `
+    ${realBlock}
+    <div class="toggle-row mb3">
+      <button class="toggle ${state.simTab === "simple" ? "active" : ""}" data-sim-tab="simple">Simulador simples</button>
+      <button class="toggle ${state.simTab === "schedule" ? "active" : ""}" data-sim-tab="schedule">Escala de trabalho</button>
+    </div>
+    ${tabHtml}
+    <p class="proj-label" style="margin-top:1rem;">quero terminar até uma data</p>
     <div class="row mb2"><input class="inp flex1" id="target-date" type="date" value="${state.targetDate}" /></div>
     ${targetHtml}`;
+}
+
+/* ===== aba Escala ===== */
+function renderScheduleTab(config, pagesRemaining, ppm, isDone) {
+  const s = state.schedule;
+  const res = computeSchedule(config, pagesRemaining, s);
+
+  const blocksHtml = s.blocks.map((b, i) => `
+    <div class="block-row">
+      <button class="block-type ${b.type === "work" ? "work" : ""}" data-block-type="${i}">${b.type === "work" ? "trabalho" : "folga"}</button>
+      <input class="inp block-days" data-block-days="${i}" type="number" min="0" value="${b.days}" />
+      <span class="xsmall muted mono">dia(s)</span>
+      <button class="icon-btn" data-block-del="${i}" aria-label="remover bloco">${ICON.trash}</button>
+    </div>`).join("");
+
+  const previewHtml = res.preview && res.preview.length
+    ? `<div class="seg-preview">${res.preview.map((d) => `
+        <div class="seg-day ${d.type}">
+          <span class="seg-date">${formatDateBR(d.date).slice(0, 5)}</span>
+          <span class="seg-badge">${d.type === "work" ? "T" : "F"}</span>
+          <span class="seg-pages">${d.pages}p</span>
+        </div>`).join("")}</div>`
+    : "";
+
+  let resultHtml;
+  if (res.done) {
+    resultHtml = `<p class="xsmall muted">Livro já concluído.</p>`;
+  } else if (res.error === "empty") {
+    resultHtml = `<p class="xsmall mono" style="color:var(--stamp);">Adicione ao menos um bloco à escala.</p>`;
+  } else if (!res.finished) {
+    resultHtml = `<p class="xsmall mono" style="color:var(--stamp);">Nesse ritmo o livro não termina — aumente as páginas de algum dia.</p>`;
+  } else {
+    resultHtml = `
+      <p style="font-size:0.95rem;color:var(--ink);">trabalho: ${res.workPages} pág/dia · folga: ${res.offPages} pág/dia</p>
+      <p class="big">termina em <strong>${res.days} dia(s)</strong></p>
+      <p class="xsmall muted">previsão: ${formatDateBR(res.finishDate)} · ciclo de ${res.cycleLen} dias = ${res.cycleSum} pág</p>`;
+  }
+
+  return `
+    <p class="proj-label">minha escala (a partir de uma data)</p>
+    <div class="row mb3">
+      <span class="xsmall muted mono">início:</span>
+      <input class="inp flex1" id="sched-start" type="date" value="${s.startDate}" />
+    </div>
+
+    <p class="proj-label">leitura por tipo de dia</p>
+    <div class="grid2 mb3">
+      <div>
+        <span class="xsmall muted mono" style="display:block;margin-bottom:0.25rem;">dia de trabalho</span>
+        <div class="row" style="gap:0.25rem;">
+          <input class="inp" id="sched-work-val" type="number" min="0" value="${s.workValue}" style="width:50%;" />
+          <button class="unit-toggle" id="sched-work-unit">${s.workUnit === "pages" ? "pág" : "min"}</button>
+        </div>
+      </div>
+      <div>
+        <span class="xsmall muted mono" style="display:block;margin-bottom:0.25rem;">dia de folga</span>
+        <div class="row" style="gap:0.25rem;">
+          <input class="inp" id="sched-off-val" type="number" min="0" value="${s.offValue}" style="width:50%;" />
+          <button class="unit-toggle" id="sched-off-unit">${s.offUnit === "pages" ? "pág" : "min"}</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="proj-label">padrão da escala (repete em ciclo)</p>
+    <div class="blocks-editor mb2">${blocksHtml}</div>
+    <button class="btn-ghost mb3" id="sched-add-block">${ICON.plus} adicionar bloco</button>
+
+    <div class="sim-result">${resultHtml}</div>
+    ${previewHtml ? `<p class="proj-label" style="margin-top:0.75rem;">próximos dias</p>${previewHtml}` : ""}`;
 }
 
 /* re-render só do bloco de projeção (sem perder foco em inputs de config) */
@@ -841,6 +1044,12 @@ function bindCaseEvents() {
 }
 
 function bindProjectionEvents() {
+  // troca de aba (simples / escala)
+  document.querySelectorAll("[data-sim-tab]").forEach((b) =>
+    b.addEventListener("click", () => { state.simTab = b.getAttribute("data-sim-tab"); renderProjectionOnly(); })
+  );
+
+  // --- aba simples ---
   document.querySelectorAll("[data-sim-mode]").forEach((b) =>
     b.addEventListener("click", () => {
       state.simMode = b.getAttribute("data-sim-mode");
@@ -855,8 +1064,82 @@ function bindProjectionEvents() {
   document.querySelectorAll("[data-preset]").forEach((b) =>
     b.addEventListener("click", () => { state.simValue = Number(b.getAttribute("data-preset")); renderProjectionOnly(); })
   );
+
+  // --- aba escala ---
+  const ss = document.getElementById("sched-start");
+  if (ss) ss.addEventListener("change", (e) => { state.schedule.startDate = e.target.value; saveSchedule(); renderProjectionOnly(); });
+
+  const wv = document.getElementById("sched-work-val");
+  if (wv) wv.addEventListener("input", (e) => { state.schedule.workValue = Math.max(0, Number(e.target.value) || 0); saveSchedule(); renderScheduleResultOnly(); });
+  const ov = document.getElementById("sched-off-val");
+  if (ov) ov.addEventListener("input", (e) => { state.schedule.offValue = Math.max(0, Number(e.target.value) || 0); saveSchedule(); renderScheduleResultOnly(); });
+
+  const wu = document.getElementById("sched-work-unit");
+  if (wu) wu.addEventListener("click", () => { state.schedule.workUnit = state.schedule.workUnit === "pages" ? "minutes" : "pages"; saveSchedule(); renderProjectionOnly(); });
+  const ou = document.getElementById("sched-off-unit");
+  if (ou) ou.addEventListener("click", () => { state.schedule.offUnit = state.schedule.offUnit === "pages" ? "minutes" : "pages"; saveSchedule(); renderProjectionOnly(); });
+
+  document.querySelectorAll("[data-block-type]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const i = Number(b.getAttribute("data-block-type"));
+      state.schedule.blocks[i].type = state.schedule.blocks[i].type === "work" ? "off" : "work";
+      saveSchedule(); renderProjectionOnly();
+    })
+  );
+  document.querySelectorAll("[data-block-days]").forEach((el) =>
+    el.addEventListener("input", (e) => {
+      const i = Number(el.getAttribute("data-block-days"));
+      state.schedule.blocks[i].days = Math.max(0, Number(e.target.value) || 0);
+      saveSchedule(); renderScheduleResultOnly();
+    })
+  );
+  document.querySelectorAll("[data-block-del]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const i = Number(b.getAttribute("data-block-del"));
+      state.schedule.blocks.splice(i, 1);
+      saveSchedule(); renderProjectionOnly();
+    })
+  );
+  const addBlock = document.getElementById("sched-add-block");
+  if (addBlock) addBlock.addEventListener("click", () => {
+    state.schedule.blocks.push({ type: "work", days: 1 });
+    saveSchedule(); renderProjectionOnly();
+  });
+
   const td = document.getElementById("target-date");
   if (td) td.addEventListener("change", (e) => { state.targetDate = e.target.value; renderProjectionOnly(); });
+}
+
+/* atualiza só o resultado + preview da escala, sem re-render dos inputs (mantém foco ao digitar) */
+function renderScheduleResultOnly() {
+  if (state.simTab !== "schedule") return;
+  const { config, log } = state;
+  const { pagesRemaining } = computeProgress(config, log);
+  const ppm = config.paceMinutes > 0 ? config.paceReadPages / config.paceMinutes : 0;
+  const res = computeSchedule(config, pagesRemaining, state.schedule);
+
+  const box = document.querySelector("#proj-dynamic .sim-result");
+  if (box) {
+    let html;
+    if (res.done) html = `<p class="xsmall muted">Livro já concluído.</p>`;
+    else if (res.error === "empty") html = `<p class="xsmall mono" style="color:var(--stamp);">Adicione ao menos um bloco à escala.</p>`;
+    else if (!res.finished) html = `<p class="xsmall mono" style="color:var(--stamp);">Nesse ritmo o livro não termina — aumente as páginas de algum dia.</p>`;
+    else html = `
+      <p style="font-size:0.95rem;color:var(--ink);">trabalho: ${res.workPages} pág/dia · folga: ${res.offPages} pág/dia</p>
+      <p class="big">termina em <strong>${res.days} dia(s)</strong></p>
+      <p class="xsmall muted">previsão: ${formatDateBR(res.finishDate)} · ciclo de ${res.cycleLen} dias = ${res.cycleSum} pág</p>`;
+    box.innerHTML = html;
+  }
+
+  const prev = document.querySelector("#proj-dynamic .seg-preview");
+  if (prev && res.preview) {
+    prev.innerHTML = res.preview.map((d) => `
+      <div class="seg-day ${d.type}">
+        <span class="seg-date">${formatDateBR(d.date).slice(0, 5)}</span>
+        <span class="seg-badge">${d.type === "work" ? "T" : "F"}</span>
+        <span class="seg-pages">${d.pages}p</span>
+      </div>`).join("");
+  }
 }
 
 function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
