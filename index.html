@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Dossiê de Leitura</title>
+  <meta name="description" content="Simulador de metas de leitura — acompanhe livros, registre seu progresso diário e projete quando vai terminar." />
+  <meta name="theme-color" content="#15130F" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg: #15130F;
+  --card: #211D17;
+  --card-edge: #6B5A3E;
+  --ink: #E8DCC0;
+  --ink-soft: #9C8F70;
+  --redact: #0A0908;
+  --stamp: #D2604A;
+  --green: #7FA37F;
+  --reveal: #D8C9A0;
+  --track-bg: #332D22;
+  --row-alt: #2A251C;
+  --f-display: 'Special Elite', cursive;
+  --f-body: 'IBM Plex Sans', sans-serif;
+  --f-mono: 'IBM Plex Mono', monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  min-height: 100vh;
+  padding-bottom: 3rem;
+}
+
+.wrap {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 0;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.85); }
+
+input, select, button { font-family: inherit; }
+
+.tab {
+  display: inline-block;
+  padding: 0.25rem 1rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  border-radius: 2px 2px 0 0;
+  background: var(--card-edge);
+  color: var(--ink);
+  font-family: var(--f-mono);
+}
+
+.panel {
+  background: var(--card);
+  border: 2px solid var(--card-edge);
+  border-radius: 2px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.panel.no-tl { border-top-left-radius: 0; }
+
+.section {
+  background: var(--card);
+  border: 2px solid var(--card-edge);
+  border-radius: 2px;
+  padding: 1rem;
+  margin-bottom: 1.25rem;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px dashed var(--card-edge);
+}
+.section-head h2 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-family: var(--f-display);
+  color: var(--ink);
+}
+.section-head .ic { color: var(--stamp); display: flex; }
+
+.muted { color: var(--ink-soft); }
+.mono { font-family: var(--f-mono); }
+.display { font-family: var(--f-display); }
+.small { font-size: 0.75rem; }
+.xsmall { font-size: 0.7rem; }
+.italic { font-style: italic; }
+.up { text-transform: uppercase; letter-spacing: 0.1em; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.field { display: block; }
+.field > span {
+  display: block;
+  font-size: 0.7rem;
+  margin-bottom: 0.25rem;
+  color: var(--ink-soft);
+  font-family: var(--f-mono);
+}
+
+.inp {
+  width: 100%;
+  background: var(--row-alt);
+  border: 1px solid var(--card-edge);
+  border-radius: 2px;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+  color: var(--ink);
+  font-family: var(--f-mono);
+}
+
+.row { display: flex; gap: 0.5rem; align-items: center; }
+.flex1 { flex: 1; }
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--stamp);
+  color: #EFE6D0;
+  border: none;
+  border-radius: 2px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-family: var(--f-body);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-block { width: 100%; }
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-family: var(--f-mono);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 0.5rem;
+  font-size: 0.7rem;
+  color: var(--ink-soft);
+  font-family: var(--f-mono);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.case-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.case-title-inp {
+  font-size: 1.25rem;
+  line-height: 1.15;
+  width: 100%;
+  color: var(--ink);
+  font-family: var(--f-display);
+  background: none;
+  border: none;
+  padding: 0;
+}
+.case-title-inp:focus { outline: 1px dashed var(--card-edge); }
+
+.progress-track {
+  height: 2.25rem;
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--card-edge);
+  background: var(--redact);
+}
+.progress-fill { height: 100%; background: var(--reveal); transition: width 0.5s ease; }
+.progress-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: var(--f-mono);
+}
+
+.stamp-box {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border: 2px solid var(--stamp);
+  color: var(--stamp);
+  font-family: var(--f-display);
+  transform: rotate(-3deg);
+}
+
+.case-card {
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 2px solid var(--card-edge);
+  border-radius: 2px;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  display: block;
+}
+.case-card + .case-card { margin-top: 0.75rem; }
+.case-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.case-card-top .t { font-size: 0.9rem; color: var(--ink); font-family: var(--f-display); }
+.mini-track { height: 1.25rem; border-radius: 2px; position: relative; overflow: hidden; border: 1px solid var(--card-edge); background: var(--redact); }
+.mini-fill { height: 100%; background: var(--reveal); }
+
+.log-bars { display: flex; flex-direction: column; gap: 0.375rem; margin-bottom: 0.75rem; }
+.log-bar-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; }
+.log-bar-date { font-family: var(--f-mono); color: var(--ink-soft); width: 3.6rem; flex-shrink: 0; }
+.log-bar-track { flex: 1; height: 0.75rem; border-radius: 2px; overflow: hidden; background: var(--track-bg); }
+.log-bar-fill { height: 100%; }
+.log-bar-val { font-family: var(--f-mono); color: var(--ink); width: 2.4rem; text-align: right; }
+
+.log-list { display: flex; flex-direction: column; gap: 0.25rem; max-height: 11rem; overflow-y: auto; padding-right: 0.25rem; }
+.log-item { display: flex; align-items: center; justify-content: space-between; padding: 0.375rem 0.5rem; border-radius: 2px; background: var(--row-alt); }
+.log-item span { font-size: 0.75rem; font-family: var(--f-mono); color: var(--ink); }
+.icon-btn { background: none; border: none; cursor: pointer; padding: 0; display: flex; color: var(--stamp); }
+
+.proj-box { padding: 0.75rem; border-radius: 2px; background: var(--row-alt); margin-bottom: 1rem; }
+.proj-box p { margin: 0; font-family: var(--f-mono); }
+
+.toggle-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.toggle {
+  flex: 1;
+  padding: 6px 10px;
+  border-radius: 2px;
+  font-size: 0.78rem;
+  font-family: var(--f-mono);
+  cursor: pointer;
+  border: 1px solid var(--card-edge);
+  background: transparent;
+  color: var(--ink-soft);
+}
+.toggle.active { background: var(--stamp); color: #EFE6D0; font-weight: 600; }
+
+.chips { display: flex; gap: 0.375rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.chip {
+  padding: 4px 9px;
+  border-radius: 2px;
+  font-size: 0.75rem;
+  font-family: var(--f-mono);
+  cursor: pointer;
+  border: 1px solid var(--card-edge);
+  background: transparent;
+  color: var(--ink);
+}
+.chip.active { background: var(--reveal); color: var(--redact); font-weight: 600; }
+
+input[type="range"] { width: 100%; accent-color: var(--stamp); margin-bottom: 0.75rem; }
+
+.sim-result { padding: 0.75rem; border-radius: 2px; background: var(--row-alt); margin-bottom: 1rem; }
+.sim-result p { margin: 0; font-family: var(--f-mono); }
+.sim-result .big { color: var(--reveal); font-size: 1.05rem; margin-top: 2px; }
+
+.target-box {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--stamp);
+  color: var(--stamp);
+  font-family: var(--f-display);
+  transform: rotate(-1deg);
+}
+.target-box p { margin: 0; font-size: 0.85rem; }
+
+.footer-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.5rem; }
+.saved-flag { font-size: 0.7rem; color: var(--ink-soft); font-family: var(--f-mono); opacity: 0; transition: opacity 0.3s; }
+.saved-flag.show { opacity: 1; }
+
+.mb2 { margin-bottom: 0.5rem; }
+.mb3 { margin-bottom: 0.75rem; }
+.mb4 { margin-bottom: 1rem; }
+.mt3 { margin-top: 0.75rem; }
+.hidden { display: none !important; }
+.w5 { width: 5rem; }
+
+.proj-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); font-family: var(--f-mono); margin: 0 0 0.5rem; }
+
+svg.lucide { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+"use strict";
+
+/* ===== ícones SVG (lucide) ===== */
+const ICON = {
+  book: '<svg class="lucide" viewBox="0 0 24 24" width="28" height="28"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  bookSm: '<svg class="lucide" viewBox="0 0 24 24" width="16" height="16"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  plus: '<svg class="lucide" viewBox="0 0 24 24" width="16" height="16"><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+  trash: '<svg class="lucide" viewBox="0 0 24 24" width="14" height="14"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>',
+  cal: '<svg class="lucide" viewBox="0 0 24 24" width="16" height="16"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>',
+  trend: '<svg class="lucide" viewBox="0 0 24 24" width="16" height="16"><path d="M22 7 13.5 15.5 8.5 10.5 2 17"/><path d="M16 7h6v6"/></svg>',
+  file: '<svg class="lucide" viewBox="0 0 24 24" width="16" height="16"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v5h5"/></svg>',
+  back: '<svg class="lucide" viewBox="0 0 24 24" width="14" height="14"><path d="m15 18-6-6 6-6"/></svg>',
+};
+
+/* ===== storage (localStorage) ===== */
+const INDEX_KEY = "dossier-index";
+const caseKeyFor = (id) => "dossier-case-" + id;
+
+function loadJSON(key, fallback) {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? JSON.parse(v) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function saveJSON(key, val) {
+  try {
+    localStorage.setItem(key, JSON.stringify(val));
+    return true;
+  } catch (e) {
+    console.error("Falha ao salvar:", e);
+    return false;
+  }
+}
+
+/* ===== utils ===== */
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function formatDateBR(s) { if (!s) return ""; const [y, m, d] = s.split("-"); return `${d}/${m}/${y}`; }
+function addDaysToToday(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+function computeProgress(config, log) {
+  const totalRead = Math.min(config.totalPages, config.currentPage + log.reduce((s, e) => s + e.pagesRead, 0));
+  const pagesRemaining = Math.max(config.totalPages - totalRead, 0);
+  const percent = config.totalPages > 0 ? Math.min(100, Math.round((totalRead / config.totalPages) * 100)) : 0;
+  return { totalRead, pagesRemaining, percent };
+}
+
+/* ===== estado global ===== */
+const state = {
+  view: "list",
+  caseIndex: [],
+  activeId: null,
+  config: null,
+  log: [],
+  showNewForm: false,
+  newForm: { title: "", totalPages: "", currentPage: "0", chapters: "", paceReadPages: "10", paceMinutes: "15" },
+  entryDate: todayStr(),
+  entryMode: "pages",
+  entryValue: "",
+  targetDate: "",
+  deleteArmed: false,
+  simMode: "minutes",
+  simValue: 30,
+};
+
+const app = document.getElementById("app");
+
+/* ===== inicialização ===== */
+function init() {
+  state.caseIndex = loadJSON(INDEX_KEY, []) || [];
+  render();
+}
+
+/* ===== ações ===== */
+function openCase(id) {
+  const data = loadJSON(caseKeyFor(id), null);
+  if (!data) return;
+  state.config = data.config;
+  state.log = data.log || [];
+  state.activeId = id;
+  state.view = "case";
+  state.targetDate = "";
+  state.deleteArmed = false;
+  state.simMode = "minutes";
+  state.simValue = 30;
+  render();
+}
+
+function createCase() {
+  const f = state.newForm;
+  const id = genId();
+  const config = {
+    bookTitle: f.title.trim() || "Novo livro sem título",
+    totalPages: Math.max(0, Number(f.totalPages) || 0),
+    currentPage: Math.max(0, Number(f.currentPage) || 0),
+    totalChapters: Math.max(0, Number(f.chapters) || 0),
+    paceReadPages: Math.max(0, Number(f.paceReadPages) || 10),
+    paceMinutes: Math.max(0, Number(f.paceMinutes) || 15),
+  };
+  const log = [];
+  saveJSON(caseKeyFor(id), { config, log });
+  const { totalRead, percent } = computeProgress(config, log);
+  const entry = { id, bookTitle: config.bookTitle, totalPages: config.totalPages, totalRead, percent, updatedAt: Date.now() };
+  state.caseIndex = [entry, ...state.caseIndex];
+  saveJSON(INDEX_KEY, state.caseIndex);
+  state.config = config;
+  state.log = log;
+  state.activeId = id;
+  state.view = "case";
+  state.showNewForm = false;
+  state.newForm = { title: "", totalPages: "", currentPage: "0", chapters: "", paceReadPages: "10", paceMinutes: "15" };
+  state.targetDate = "";
+  state.simMode = "minutes";
+  state.simValue = 30;
+  render();
+}
+
+let savedTimer = null;
+function persistCase() {
+  saveJSON(caseKeyFor(state.activeId), { config: state.config, log: state.log });
+  const { totalRead, percent } = computeProgress(state.config, state.log);
+  state.caseIndex = state.caseIndex.map((c) =>
+    c.id === state.activeId
+      ? { ...c, bookTitle: state.config.bookTitle, totalPages: state.config.totalPages, totalRead, percent, updatedAt: Date.now() }
+      : c
+  );
+  saveJSON(INDEX_KEY, state.caseIndex);
+  const flag = document.querySelector(".saved-flag");
+  if (flag) {
+    flag.classList.add("show");
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => flag.classList.remove("show"), 1200);
+  }
+}
+
+function updateConfig(field, rawValue) {
+  const numeric = ["totalPages", "currentPage", "totalChapters", "paceReadPages", "paceMinutes"];
+  const value = numeric.includes(field) ? Math.max(0, Number(rawValue) || 0) : rawValue;
+  state.config = { ...state.config, [field]: value };
+  persistCase();
+  renderCaseDynamic();
+}
+
+function addEntry() {
+  const val = parseFloat(state.entryValue);
+  if (!val || val <= 0) return;
+  const ppm = state.config.paceMinutes > 0 ? state.config.paceReadPages / state.config.paceMinutes : 0;
+  const pagesRead = state.entryMode === "pages" ? Math.round(val) : Math.round(val * ppm);
+  state.log = [...state.log, { id: genId(), date: state.entryDate, pagesRead, rawValue: val, mode: state.entryMode }];
+  state.entryValue = "";
+  persistCase();
+  render();
+}
+
+function deleteEntry(id) {
+  state.log = state.log.filter((e) => e.id !== id);
+  persistCase();
+  render();
+}
+
+function deleteActiveCase() {
+  if (!state.deleteArmed) {
+    state.deleteArmed = true;
+    render();
+    setTimeout(() => { if (state.deleteArmed) { state.deleteArmed = false; render(); } }, 3000);
+    return;
+  }
+  try { localStorage.removeItem(caseKeyFor(state.activeId)); } catch (e) {}
+  state.caseIndex = state.caseIndex.filter((c) => c.id !== state.activeId);
+  saveJSON(INDEX_KEY, state.caseIndex);
+  goBackToList();
+}
+
+function goBackToList() {
+  state.view = "list";
+  state.activeId = null;
+  state.config = null;
+  state.log = [];
+  state.deleteArmed = false;
+  render();
+}
+
+/* ===== render principal ===== */
+function render() {
+  if (state.view === "list") renderList();
+  else renderCase();
+  bindEvents();
+}
+
+function renderList() {
+  const idx = state.caseIndex;
+  const list = idx.map((c) => `
+    <button class="case-card" data-open="${c.id}">
+      <div class="case-card-top">
+        <span class="t">${esc(c.bookTitle)}</span>
+        ${ICON.bookSm}
+      </div>
+      <div class="mini-track"><div class="mini-fill" style="width:${c.percent}%"></div></div>
+      <p class="xsmall mono muted" style="margin:0.25rem 0 0;">${c.percent}% — pág. ${c.totalRead} de ${c.totalPages}</p>
+    </button>`).join("");
+
+  const newForm = state.showNewForm ? renderNewForm() : `
+    <button class="btn-primary btn-block" id="show-new">${ICON.plus} Novo Caso</button>`;
+
+  app.innerHTML = `
+    <div class="wrap">
+      <div class="tab">Arquivo de Casos</div>
+      <div class="panel no-tl">
+        <p class="small muted" style="margin:0;">${
+          idx.length === 0 ? "Nenhum caso aberto ainda. Comece um novo abaixo." : idx.length + " caso(s) em andamento. Toque para abrir."
+        }</p>
+      </div>
+      ${idx.length ? `<div class="mb4">${list}</div>` : ""}
+      ${newForm}
+    </div>`;
+}
+
+function renderNewForm() {
+  const f = state.newForm;
+  return `
+    <div class="section">
+      <h2 class="display up" style="font-size:0.8rem;margin:0 0 0.75rem;letter-spacing:0.18em;">Abrir novo caso</h2>
+      <div class="mb3">
+        <label class="field mb3"><span>Título do livro</span>
+          <input class="inp" id="nf-title" type="text" value="${esc(f.title)}" placeholder="ex: Hábitos Atômicos" />
+        </label>
+        <div class="grid2">
+          <label class="field"><span>Total de páginas</span><input class="inp" id="nf-total" type="number" value="${esc(f.totalPages)}" /></label>
+          <label class="field"><span>Página atual</span><input class="inp" id="nf-current" type="number" value="${esc(f.currentPage)}" /></label>
+          <label class="field"><span>Capítulos</span><input class="inp" id="nf-chapters" type="number" value="${esc(f.chapters)}" /></label>
+          <label class="field"><span>Ritmo (pág. / min)</span>
+            <div class="row" style="gap:0.25rem;">
+              <input class="inp" id="nf-pace-p" type="number" value="${esc(f.paceReadPages)}" style="width:44%;" />
+              <span class="xsmall mono muted">pág /</span>
+              <input class="inp" id="nf-pace-m" type="number" value="${esc(f.paceMinutes)}" style="width:44%;" />
+            </div>
+          </label>
+        </div>
+      </div>
+      <p class="xsmall italic muted mb3">Quer começar do zero? Deixe "página atual" em 0.</p>
+      <div class="row">
+        <button class="btn-primary flex1" id="create-case">Criar caso</button>
+        <button class="btn-ghost" id="cancel-new">cancelar</button>
+      </div>
+    </div>`;
+}
+
+function renderCase() {
+  const { config, log, activeId } = state;
+  const { totalRead, pagesRemaining, percent } = computeProgress(config, log);
+  const ppm = config.paceMinutes > 0 ? config.paceReadPages / config.paceMinutes : 0;
+  const isDone = pagesRemaining === 0;
+
+  app.innerHTML = `
+    <div class="wrap">
+      <button class="back-btn" id="back">${ICON.back} todos os casos</button>
+      <div class="tab">Dossiê de Leitura</div>
+      <div class="panel no-tl">
+        <div class="case-header">
+          <div class="flex1" style="min-width:0;">
+            <p class="xsmall up mono muted" style="margin:0 0 0.25rem;">Caso nº ${activeId ? activeId.slice(-4).toUpperCase() : "----"}</p>
+            <input class="case-title-inp" id="title-inp" type="text" value="${esc(config.bookTitle)}" />
+          </div>
+          ${ICON.book}
+        </div>
+        <div class="mt3">
+          <div class="progress-track">
+            <div class="progress-fill" style="width:${percent}%"></div>
+            <div class="progress-label" style="color:${percent > 50 ? "var(--redact)" : "var(--ink)"};">${percent}% LIDO — pág. ${totalRead} de ${config.totalPages}</div>
+          </div>
+          ${isDone ? `<div class="stamp-box">Caso encerrado</div>` : ""}
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span class="ic">${ICON.file}</span><h2>Dados do Caso</h2></div>
+        <div class="grid2">
+          <label class="field"><span>Total de páginas</span><input class="inp cfg" data-field="totalPages" type="number" value="${config.totalPages}" /></label>
+          <label class="field"><span>Página atual</span><input class="inp cfg" data-field="currentPage" type="number" value="${config.currentPage}" /></label>
+          <label class="field"><span>Capítulos</span><input class="inp cfg" data-field="totalChapters" type="number" value="${config.totalChapters}" /></label>
+          <label class="field"><span>Ritmo (pág. / min)</span>
+            <div class="row" style="gap:0.25rem;">
+              <input class="inp cfg" data-field="paceReadPages" type="number" value="${config.paceReadPages}" style="width:44%;" />
+              <span class="xsmall mono muted">pág /</span>
+              <input class="inp cfg" data-field="paceMinutes" type="number" value="${config.paceMinutes}" style="width:44%;" />
+            </div>
+          </label>
+        </div>
+        <p class="xsmall mono muted mt3" id="pace-calc">ritmo calculado: ${ppm.toFixed(2)} pág/min (${(1 / ppm || 0).toFixed(1)} min/pág)</p>
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span class="ic">${ICON.cal}</span><h2>Registro Diário</h2></div>
+        <div class="mb3">
+          <div class="row mb2">
+            <input class="inp flex1" id="entry-date" type="date" value="${state.entryDate}" />
+            <select class="inp" id="entry-mode" style="width:auto;">
+              <option value="pages" ${state.entryMode === "pages" ? "selected" : ""}>páginas</option>
+              <option value="minutes" ${state.entryMode === "minutes" ? "selected" : ""}>minutos</option>
+            </select>
+          </div>
+          <div class="row">
+            <input class="inp flex1" id="entry-value" type="number" placeholder="${state.entryMode === "pages" ? "ex: 22" : "ex: 30"}" value="${esc(state.entryValue)}" />
+            <button class="btn-primary" id="add-entry">${ICON.plus} Registrar</button>
+          </div>
+        </div>
+        ${renderLog()}
+      </div>
+
+      <div class="section">
+        <div class="section-head"><span class="ic">${ICON.trend}</span><h2>Projeção</h2></div>
+        <div id="proj-dynamic">${renderProjection()}</div>
+      </div>
+
+      <div class="footer-row">
+        <span class="saved-flag">salvo</span>
+        <button class="btn-ghost" id="del-case">${ICON.trash} ${state.deleteArmed ? "confirmar exclusão?" : "apagar este caso"}</button>
+      </div>
+    </div>`;
+}
+
+function renderLog() {
+  const log = state.log;
+  const avg = log.length ? log.reduce((s, e) => s + e.pagesRead, 0) / log.length : 0;
+  const chart = [...log].sort((a, b) => a.date.localeCompare(b.date)).slice(-10);
+  const maxP = Math.max(...chart.map((e) => e.pagesRead), 1);
+  const sorted = [...log].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+
+  const bars = chart.length ? `<div class="log-bars">${chart.map((e) => `
+    <div class="log-bar-row">
+      <span class="log-bar-date">${formatDateBR(e.date).slice(0, 5)}</span>
+      <div class="log-bar-track"><div class="log-bar-fill" style="width:${(e.pagesRead / maxP) * 100}%;background:${e.pagesRead >= avg ? "var(--green)" : "var(--stamp)"};"></div></div>
+      <span class="log-bar-val">${e.pagesRead}p</span>
+    </div>`).join("")}</div>` : "";
+
+  const list = sorted.length
+    ? `<div class="log-list">${sorted.map((e) => `
+        <div class="log-item">
+          <span>${formatDateBR(e.date)} — ${e.rawValue} ${e.mode === "pages" ? "pág" : "min"} (${e.pagesRead} pág)</span>
+          <button class="icon-btn" data-del="${e.id}" aria-label="remover registro">${ICON.trash}</button>
+        </div>`).join("")}</div>`
+    : `<p class="xsmall italic muted">Nenhum dia registrado ainda. Adicione seu primeiro registro acima.</p>`;
+
+  return bars + list;
+}
+
+function renderProjection() {
+  const { config, log } = state;
+  const { pagesRemaining } = computeProgress(config, log);
+  const ppm = config.paceMinutes > 0 ? config.paceReadPages / config.paceMinutes : 0;
+  const isDone = pagesRemaining === 0;
+
+  const avg = log.length ? log.reduce((s, e) => s + e.pagesRead, 0) / log.length : null;
+  const projDays = avg && avg > 0 ? Math.ceil(pagesRemaining / avg) : null;
+  const projDate = projDays !== null ? addDaysToToday(projDays) : null;
+
+  const realBlock = avg
+    ? `<div class="proj-box">
+         <p class="xsmall up muted" style="margin-bottom:0.25rem;">com base no seu ritmo real registrado</p>
+         <p style="font-size:0.9rem;color:var(--ink);">média de ${avg.toFixed(1)} pág/dia → faltam ~${projDays} dia(s)</p>
+         <p style="font-size:0.9rem;color:var(--ink);">previsão de término: <strong>${formatDateBR(projDate)}</strong></p>
+       </div>`
+    : `<p class="xsmall italic muted mb4">Registre alguns dias de leitura para ver sua previsão real (considerando dias melhores e piores).</p>`;
+
+  // simulador interativo
+  const m = state.simMode;
+  const v = state.simValue;
+  const simMax = m === "minutes" ? 180 : Math.max(50, Math.ceil(pagesRemaining));
+  const simPagesPerDay = m === "minutes" ? Math.round(v * ppm) : Math.round(v);
+  const simMin = m === "pages" ? (ppm > 0 ? Math.round(v / ppm) : null) : Math.round(v);
+  const simDays = simPagesPerDay > 0 ? Math.ceil(pagesRemaining / simPagesPerDay) : null;
+  const simDate = simDays !== null ? addDaysToToday(simDays) : null;
+  const presets = m === "minutes" ? [10, 15, 20, 30, 45, 60, 90, 120] : [5, 10, 15, 20, 30, 40, 50];
+
+  const simResult = simPagesPerDay > 0 && simDays !== null
+    ? `<p style="font-size:0.95rem;color:var(--ink);">${m === "minutes" ? `${v} min/dia ≈ ${simPagesPerDay} pág/dia` : `${simPagesPerDay} pág/dia ≈ ${simMin} min/dia`}</p>
+       <p class="big">termina em <strong>${simDays} dia(s)</strong></p>
+       <p class="xsmall muted">previsão: ${formatDateBR(simDate)}</p>`
+    : `<p class="xsmall muted">${isDone ? "Livro já concluído." : "Aumente o valor para ver a projeção."}</p>`;
+
+  // meta por data
+  let targetHtml = "";
+  if (state.targetDate) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const target = new Date(state.targetDate + "T00:00:00");
+    const diff = Math.ceil((target - today) / 86400000);
+    if (diff > 0) {
+      const needP = Math.ceil(pagesRemaining / diff);
+      const needM = ppm > 0 ? Math.round(needP / ppm) : null;
+      targetHtml = `<div class="target-box"><p>${diff} dia(s) restantes → ${needP} pág/dia${needM !== null ? ` (~${needM} min/dia)` : ""}</p></div>`;
+    } else {
+      targetHtml = `<p class="xsmall mono" style="color:var(--stamp);">essa data já passou — escolha uma data futura</p>`;
+    }
+  }
+
+  return `
+    ${realBlock}
+    <p class="proj-label">simulador: se eu ler ___ por dia</p>
+    <div class="toggle-row">
+      <button class="toggle ${m === "minutes" ? "active" : ""}" data-sim-mode="minutes">por minutos</button>
+      <button class="toggle ${m === "pages" ? "active" : ""}" data-sim-mode="pages">por páginas</button>
+    </div>
+    <div class="row mb2">
+      <input class="inp w5" id="sim-num" type="number" min="1" value="${v}" />
+      <span class="small mono" style="color:var(--ink);">${m === "minutes" ? "min/dia" : "pág/dia"}</span>
+    </div>
+    <input type="range" id="sim-range" min="1" max="${simMax}" value="${Math.min(v, simMax)}" />
+    <div class="chips">
+      ${presets.map((p) => `<button class="chip ${v === p ? "active" : ""}" data-preset="${p}">${p}</button>`).join("")}
+    </div>
+    <div class="sim-result">${simResult}</div>
+    <p class="proj-label">quero terminar até uma data</p>
+    <div class="row mb2"><input class="inp flex1" id="target-date" type="date" value="${state.targetDate}" /></div>
+    ${targetHtml}`;
+}
+
+/* re-render só do bloco de projeção (sem perder foco em inputs de config) */
+function renderProjectionOnly() {
+  const el = document.getElementById("proj-dynamic");
+  if (el) { el.innerHTML = renderProjection(); bindProjectionEvents(); }
+}
+
+/* re-render leve: atualiza barra de progresso, ritmo e projeção ao editar config */
+function renderCaseDynamic() {
+  const { config, log } = state;
+  const { totalRead, pagesRemaining, percent } = computeProgress(config, log);
+  const ppm = config.paceMinutes > 0 ? config.paceReadPages / config.paceMinutes : 0;
+  const isDone = pagesRemaining === 0;
+
+  const fill = document.querySelector(".progress-fill");
+  const label = document.querySelector(".progress-label");
+  if (fill) fill.style.width = percent + "%";
+  if (label) {
+    label.textContent = `${percent}% LIDO — pág. ${totalRead} de ${config.totalPages}`;
+    label.style.color = percent > 50 ? "var(--redact)" : "var(--ink)";
+  }
+  const paceCalc = document.getElementById("pace-calc");
+  if (paceCalc) paceCalc.textContent = `ritmo calculado: ${ppm.toFixed(2)} pág/min (${(1 / ppm || 0).toFixed(1)} min/pág)`;
+
+  // selo "encerrado"
+  const stamp = document.querySelector(".stamp-box");
+  if (isDone && !stamp && fill) {
+    fill.closest(".mt3").insertAdjacentHTML("beforeend", `<div class="stamp-box">Caso encerrado</div>`);
+  } else if (!isDone && stamp) {
+    stamp.remove();
+  }
+
+  renderProjectionOnly();
+}
+
+/* ===== binding de eventos ===== */
+function bindEvents() {
+  if (state.view === "list") {
+    bindListEvents();
+  } else {
+    bindCaseEvents();
+  }
+}
+
+function bindListEvents() {
+  document.querySelectorAll("[data-open]").forEach((b) =>
+    b.addEventListener("click", () => openCase(b.getAttribute("data-open")))
+  );
+  const showNew = document.getElementById("show-new");
+  if (showNew) showNew.addEventListener("click", () => { state.showNewForm = true; render(); });
+
+  const create = document.getElementById("create-case");
+  if (create) {
+    const sync = () => {
+      state.newForm = {
+        title: val("nf-title"), totalPages: val("nf-total"), currentPage: val("nf-current"),
+        chapters: val("nf-chapters"), paceReadPages: val("nf-pace-p"), paceMinutes: val("nf-pace-m"),
+      };
+    };
+    ["nf-title", "nf-total", "nf-current", "nf-chapters", "nf-pace-p", "nf-pace-m"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", sync);
+    });
+    create.addEventListener("click", () => { sync(); createCase(); });
+    const cancel = document.getElementById("cancel-new");
+    if (cancel) cancel.addEventListener("click", () => {
+      state.showNewForm = false;
+      state.newForm = { title: "", totalPages: "", currentPage: "0", chapters: "", paceReadPages: "10", paceMinutes: "15" };
+      render();
+    });
+  }
+}
+
+function bindCaseEvents() {
+  document.getElementById("back").addEventListener("click", goBackToList);
+  document.getElementById("del-case").addEventListener("click", deleteActiveCase);
+
+  const titleInp = document.getElementById("title-inp");
+  titleInp.addEventListener("input", (e) => updateConfig("bookTitle", e.target.value));
+
+  document.querySelectorAll(".cfg").forEach((el) =>
+    el.addEventListener("input", (e) => updateConfig(el.getAttribute("data-field"), e.target.value))
+  );
+
+  const mode = document.getElementById("entry-mode");
+  mode.addEventListener("change", (e) => {
+    state.entryMode = e.target.value;
+    const ev = document.getElementById("entry-value");
+    ev.placeholder = state.entryMode === "pages" ? "ex: 22" : "ex: 30";
+  });
+  document.getElementById("entry-date").addEventListener("change", (e) => { state.entryDate = e.target.value; });
+  document.getElementById("entry-value").addEventListener("input", (e) => { state.entryValue = e.target.value; });
+  document.getElementById("add-entry").addEventListener("click", addEntry);
+
+  document.querySelectorAll("[data-del]").forEach((b) =>
+    b.addEventListener("click", () => deleteEntry(b.getAttribute("data-del")))
+  );
+
+  bindProjectionEvents();
+}
+
+function bindProjectionEvents() {
+  document.querySelectorAll("[data-sim-mode]").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.simMode = b.getAttribute("data-sim-mode");
+      state.simValue = state.simMode === "minutes" ? 30 : 20;
+      renderProjectionOnly();
+    })
+  );
+  const num = document.getElementById("sim-num");
+  if (num) num.addEventListener("input", (e) => { state.simValue = Math.max(1, Number(e.target.value) || 1); renderProjectionOnly(); });
+  const range = document.getElementById("sim-range");
+  if (range) range.addEventListener("input", (e) => { state.simValue = Number(e.target.value); renderProjectionOnly(); });
+  document.querySelectorAll("[data-preset]").forEach((b) =>
+    b.addEventListener("click", () => { state.simValue = Number(b.getAttribute("data-preset")); renderProjectionOnly(); })
+  );
+  const td = document.getElementById("target-date");
+  if (td) td.addEventListener("change", (e) => { state.targetDate = e.target.value; renderProjectionOnly(); });
+}
+
+function val(id) { const el = document.getElementById(id); return el ? el.value : ""; }
+
+init();
+  </script>
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function () {
+          /* sem sw.js ao lado (ex.: preview) — o app segue funcionando normalmente */
+        });
+      });
+    }
+  </script>
+</body>
+</html>
